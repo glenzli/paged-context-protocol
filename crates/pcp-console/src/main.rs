@@ -485,6 +485,15 @@ fn router(state: AppState) -> Router {
         .route("/api/maintenance/models", get(maintenance_model_catalog))
         .route("/access-view.js", get(access_view_js))
         .route(
+            "/request-activity.js",
+            get(|| async {
+                static_asset(
+                    "text/javascript; charset=utf-8",
+                    include_str!("request-activity.js"),
+                )
+            }),
+        )
+        .route(
             "/maintenance-settings-session.js",
             get(|| async {
                 static_asset(
@@ -732,6 +741,7 @@ fn router(state: AppState) -> Router {
             post(set_project_registration_policy),
         )
         .route("/api/access", get(access_log))
+        .route("/api/access/summary", get(access_summary))
         .route("/api/enrollment", get(enrollment_snapshot))
         .route(
             "/api/enrollment/requests/{request_id}/approve",
@@ -2643,6 +2653,43 @@ async fn access_log(
     Query(query): Query<pcp_core::AccessLogQuery>,
 ) -> Result<Json<pcp_core::AccessLogResult>, ApiError> {
     Ok(Json(state.client.query_access_log(query).await?))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AccessSummaryQuery {
+    hours: Option<u32>,
+    principal_id: Option<String>,
+}
+
+async fn access_summary(
+    State(state): State<AppState>,
+    Query(query): Query<AccessSummaryQuery>,
+) -> Result<Json<Value>, ApiError> {
+    let end = chrono::Utc::now();
+    let hours = query.hours.unwrap_or(168).clamp(1, 720);
+    let since = (end - chrono::Duration::hours(i64::from(hours)))
+        .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    let until = end.to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    // The audit endpoint computes aggregates before paging. Fetch the smallest
+    // supported page and keep event details out of the overview response.
+    let result = state
+        .client
+        .query_access_log(pcp_core::AccessLogQuery {
+            view: Some("requests".to_owned()),
+            principal_id: query.principal_id,
+            since: Some(since.clone()),
+            until: Some(until.clone()),
+            limit: Some(1),
+            ..Default::default()
+        })
+        .await?;
+    Ok(Json(json!({
+        "since": since,
+        "until": until,
+        "clients": result.clients,
+        "operations": result.operations,
+    })))
 }
 
 #[derive(serde::Deserialize)]

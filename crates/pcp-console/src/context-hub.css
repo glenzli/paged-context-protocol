@@ -1,6 +1,6 @@
 .context-heading, .context-toolbar, .context-actions, .context-resolved { display:flex; align-items:center; gap:12px; }
 .context-heading { justify-content:space-between; margin-bottom:16px; }
-.context-heading h2 { margin:0; font-size:24px; line-height:1.35; font-weight:720; }
+.context-heading h2 { margin:0; font-size:var(--view-title-size); line-height:1.2; font-weight:750; }
 .context-subtabs { display:flex; gap:6px; margin:20px 0; flex-wrap:wrap; }
 .context-subtabs button[aria-selected="true"] { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }
 .context-card { background:var(--surface); border:1px solid var(--line); border-radius:var(--panel-radius); padding:20px; margin:12px 0; }

@@ -5,12 +5,24 @@ Store-wide operator endpoint; tenant and model-client grants stay separate.
 
 ## Information and navigation
 
-Access lists show the client, operation and result. Recorded Scope names,
-session identifiers and internal calls remain in request details. A request
-without recorded storage operations shows its session permissions there;
-these are not evidence that every authorized project was read. Operation
-filters use readable labels, retain exact identifiers in requests, and offer
-one action to clear filters. Loading another page preserves open request details.
+The overview counts retained Runtime request attempts for the selected period
+and client. The source is the authorized audit operation aggregate, including
+denials and failures. The summary covers search and retrieval, durable capture,
+candidate submission, and separate reads and publications of temporary
+activity. Each operation count links to Access with the same client and time
+range. Counts reflect requests at the Runtime boundary. Check the outcome in
+the timeline. ChatGPT and Codex share the `chatgpt:pcp` audit identity.
+The request summary loads when opening the overview, changing its filters or
+refreshing it. Access history retention limits what is visible in every period.
+
+Access lists show time, client, operation and result. Operation counts and
+filter choices group memory requests, service and Scope checks, and other
+requests. Service checks remain visible in chronological order with their
+outcomes. The view filter includes internal, background and uncorrelated
+operations. Request details hold Scope attribution, session identifiers and
+internal calls. A request with zero recorded internal operations labels any
+listed scopes as session permissions. Clear filters restores the complete
+request view. Loading another page preserves open request details.
 
 **Client access** groups each client's permission policy, named project Scopes,
 and connection identifiers. Candidate/activity permissions link to their existing
@@ -103,11 +115,11 @@ close protect unsubmitted work. `src/local-client-setup.js` owns this workflow a
 recovery; `src/client-access-view.js` combines local profiles with existing
 permissions without duplicating their rows.
 
-The overview starts with human review decisions, pending client approvals and
-blocked work, each linking to its existing editor. Automatic waits and completed
-history are excluded. Each source retains its own loading, unavailable and retry
-state. `src/overview-actions.js` owns these read-only checks; the workflow guide
-is a closed disclosure beneath them.
+The overview starts with a compact status strip. Human review decisions, pending
+client approvals, blocked work and failed checks appear there with links to the
+relevant views. Each failed or unavailable check has a local retry.
+`src/overview-actions.js` owns these read-only checks. The workflow guide is a
+closed disclosure beneath the recent-request summary.
 
 The overview can filter projects and Scopes by name. Query activity diagnostics
 follow the results in a closed disclosure. Query results retain the executed

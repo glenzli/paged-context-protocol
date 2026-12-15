@@ -64,15 +64,13 @@ export function summarizeContextActions(inbox, now = Date.now()) {
 
 const COPY = {
   title: ["Needs your attention", "待你处理"],
-  description: ["Review decisions and blocked work in their own views.", "在原有界面处理待定事项和需要介入的异常。"],
   refresh: ["Refresh checks", "刷新待办"],
   checking: ["Checking…", "正在检查…"],
   idle: ["Not checked", "尚未检查"],
   unavailable: ["Unavailable", "暂不可用"],
   failed: ["Could not check", "检查失败"],
-  incomplete: ["Some checks are unavailable. Retry or open the related view.", "部分检查尚不可用，可重试或打开对应界面查看。"],
-  clear: ["No action required in the latest checks.", "最近一次检查没有发现需要处理的事项。"],
-  pending: ["Open the related view to inspect and act.", "打开对应界面查看详情并处理。"],
+  incomplete: ["Some checks are unavailable.", "部分检查尚不可用。"],
+  clear: ["No action required in the latest checks.", "最近一次检查没有待处理事项。"],
   retry: ["Retry check", "重新检查"],
   details: ["Check details", "检查详情"],
   opening: ["Opening…", "正在打开…"],
@@ -93,7 +91,6 @@ const COPY = {
   approval: ["1 pending approval", "1 项待批准申请"],
   issues: ["{count} blocked items to inspect", "{count} 项异常需要查看"],
   issue: ["1 blocked item to inspect", "1 项异常需要查看"],
-  sourceNote: ["Automatic work, evidence waits and completed history are excluded.", "不计入后台执行、等待证据和已完成历史。"],
 };
 
 // Owns the read snapshot, per-source recovery, active refresh and translation.
@@ -111,12 +108,11 @@ export function createOverviewActions({ root, request, language, openView, openC
   };
   root.classList.add("overview-actions");
   root.setAttribute("aria-labelledby", "overview-actions-title");
-  const heading = node("div", "overview-action-heading"), copy = node("div");
+  const heading = node("div", "overview-action-heading");
   const title = node("h2"); title.id = "overview-actions-title";
-  const description = node("p", "muted");
   const refresh = button("compact-button overview-action-refresh", () => load({ force: true }));
-  copy.append(title, description); heading.append(copy, refresh);
   const status = node("p", "overview-action-state"); status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite");
+  heading.append(title, status, refresh);
   const grid = node("div", "overview-action-grid");
   for (const name of SOURCE_NAMES) {
     const card = node("article", "overview-action-card"); card.dataset.overviewSource = name;
@@ -127,30 +123,37 @@ export function createOverviewActions({ root, request, language, openView, openC
     const footer = node("div", "overview-action-footer"), checked = node("span", "muted");
     const open = button("secondary-button overview-action-button", () => openSource(name));
     const retry = button("compact-button", () => load({ source: name, force: true }));
-    footer.append(open, retry, checked); card.append(label, count, issue, actionError, detail, footer); grid.append(card);
+    const copy = node("div", "overview-action-copy");
+    copy.append(label, count, issue, actionError, detail, checked);
+    footer.append(open, retry);
+    card.append(copy, footer); grid.append(card);
     nodes[name] = { card, label, count, issue, actionError, detail, detailTitle, detailMessage, checked, open, retry };
   }
-  const note = node("p", "muted overview-action-note");
-  root.replaceChildren(heading, status, grid, note);
+  root.replaceChildren(heading, grid);
 
   function render() {
     if (destroyed) return;
     const values = Object.values(state), loading = values.some(item => item.phase === "loading");
+    const incomplete = values.some(item => ["error", "unavailable"].includes(item.phase));
     const complete = values.every(item => item.phase === "ready");
     const hasActions = values.some(item => item.phase === "ready" && (item.summary.reviewCount || item.summary.issueCount));
     root.setAttribute("aria-busy", String(loading));
-    title.textContent = text("title"); description.textContent = text("description");
-    refresh.textContent = text(loading ? "checking" : "refresh"); refresh.disabled = loading;
-    status.textContent = text(loading ? "checking" : !complete ? "incomplete" : hasActions ? "pending" : "clear");
-    note.textContent = text("sourceNote");
+    title.textContent = text("title");
+    refresh.textContent = text("refresh"); refresh.disabled = loading;
+    status.textContent = incomplete ? text("incomplete") : loading ? text("checking") : !complete ? text("idle") : hasActions ? "" : text("clear");
     for (const name of SOURCE_NAMES) {
       const item = state[name], ui = nodes[name], ready = item.phase === "ready";
+      const hasWork = Boolean(item.summary?.reviewCount || item.summary?.issueCount);
+      const failed = ["error", "unavailable"].includes(item.phase);
+      ui.card.hidden = !hasWork && !failed && !item.opening && !item.actionError
+        && !ui.card.contains(document.activeElement);
       ui.card.setAttribute("aria-busy", String(item.phase === "loading" || item.opening));
-      ui.card.classList.toggle("has-actions", ready && Boolean(item.summary.reviewCount || item.summary.issueCount));
+      ui.card.classList.toggle("has-actions", hasWork || failed);
       ui.label.textContent = text(name);
       const countKey = ready && (name === "clients"
         ? item.summary.reviewCount === 1 ? "approval" : item.summary.reviewCount ? "approvals" : "noClients"
         : item.summary.reviewCount === 1 ? "review" : item.summary.reviewCount ? "reviews" : "noReviews");
+      ui.count.hidden = ready && !item.summary.reviewCount && Boolean(item.summary.issueCount);
       ui.count.textContent = ready
         ? text(countKey, { count: item.summary.reviewCount })
         : text(({ idle: "idle", loading: "checking", unavailable: "unavailable", error: "failed" })[item.phase]);
@@ -159,11 +162,12 @@ export function createOverviewActions({ root, request, language, openView, openC
       ui.actionError.hidden = !item.actionError; ui.actionError.textContent = item.actionError ? text("openFailed") : "";
       ui.detail.hidden = item.phase !== "error"; ui.detailTitle.textContent = text("details"); ui.detailMessage.textContent = item.error;
       ui.open.textContent = text(item.opening ? "opening" : `${name}Open`); ui.open.disabled = item.opening;
-      ui.retry.hidden = !["error", "unavailable"].includes(item.phase); ui.retry.textContent = text("retry");
+      ui.retry.hidden = !failed; ui.retry.textContent = text("retry");
       ui.checked.hidden = !item.checkedAt;
       const time = item.checkedAt && (formatTime ? formatTime(item.checkedAt) : new Date(item.checkedAt).toLocaleString(language() === "zh" ? "zh-CN" : "en"));
       ui.checked.textContent = time ? text(ready ? "lastChecked" : "lastSuccessful", { time }) : "";
     }
+    grid.hidden = SOURCE_NAMES.every(name => nodes[name].card.hidden);
   }
 
   async function readSource(name, current, signal) {

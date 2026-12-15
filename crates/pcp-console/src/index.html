@@ -3,25 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>PCP Console</title>
+  <script>
+    try {
+      const theme = localStorage.getItem("pcp-console.theme");
+      if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+    } catch {
+      // The system color scheme is available when preferences cannot be read.
+    }
+  </script>
   <link rel="icon" href="/pcp-icon.png?v=20260825.3" type="image/png">
   <link rel="stylesheet" href="/styles.css?v=20260825.1">
   <link rel="stylesheet" href="/context-hub.css">
   <link rel="stylesheet" href="/page-content.css?v=20260816.3">
 </head>
 <body>
-  <header class="topbar">
-    <div class="title-block">
-      <div class="brand-lockup">
-        <img class="brand-mark" src="/pcp-icon.png?v=20260825.3" alt="" width="27" height="27">
-        <strong>PCP Console</strong>
+  <header class="console-header">
+    <div class="topbar">
+      <div class="title-block">
+        <div class="brand-lockup">
+          <span class="brand-mark"><img src="/pcp-icon.png?v=20260825.3" alt="" width="24" height="24"></span>
+          <strong>PCP Console</strong>
+        </div>
+        <span id="connection" class="connection" data-i18n="Connecting">Connecting</span>
       </div>
-      <span id="connection" class="connection" data-i18n="Connecting">Connecting</span>
-    </div>
-    <div class="topbar-end">
       <div class="headline" aria-live="polite">
         <span><b id="headline-pages">-</b> <span id="headline-pages-label" data-i18n="default recall Pages">default recall Pages</span></span>
         <span><b id="headline-content">-</b></span>
+      </div>
+      <div class="topbar-preferences">
+        <div class="header-language" role="group" aria-label="Language" data-i18n-aria-label="Language">
+          <button type="button" data-header-language="zh" lang="zh-CN" aria-label="中文" aria-pressed="false">中</button>
+          <button type="button" data-header-language="en" lang="en" aria-label="English" aria-pressed="true">EN</button>
+        </div>
+        <button id="theme-toggle" class="topbar-icon-button theme-toggle" type="button" data-next-theme="dark" aria-label="Switch to dark theme">
+          <svg data-theme-icon="dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13.35a9.1 9.1 0 0 1-10.25-10.3A9.1 9.1 0 1 0 20.9 13.35Z"/></svg>
+          <svg data-theme-icon="light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></svg>
+        </button>
       </div>
       <div class="topbar-actions" role="toolbar" data-i18n-aria-label="Console controls" aria-label="Console controls">
         <button id="enrollment-open" class="topbar-icon-button" type="button" hidden data-icon="access" aria-label="Client access" title="Client access" data-i18n-aria-label="Client access" data-i18n-title="Client access">
@@ -31,23 +50,42 @@
         <button id="preferences-open" class="topbar-icon-button" type="button" data-icon="settings" aria-label="Appearance and language" title="Appearance and language" data-i18n-aria-label="Appearance and language" data-i18n-title="Appearance and language"></button>
       </div>
     </div>
+    <nav class="tabs" role="tablist" aria-label="Console views" data-i18n-aria-label="Console views">
+      <button class="tab active" type="button" data-view="overview" data-i18n="Overview">Overview</button>
+      <button class="tab" type="button" data-view="pages" data-i18n="Pages">Pages</button>
+      <button class="tab" type="button" data-view="query" data-i18n="Query">Query</button>
+      <button class="tab" type="button" data-view="maintenance" data-i18n="Maintenance">Maintenance</button>
+      <button class="tab" type="button" data-view="context-hub" data-i18n="Context inbox">Context inbox</button>
+      <button class="tab" type="button" data-view="health" data-i18n="Runtime">Runtime</button>
+      <button class="tab" type="button" data-view="access" data-i18n="Access">Access</button>
+    </nav>
   </header>
-
-  <nav class="tabs" role="tablist" aria-label="Console views" data-i18n-aria-label="Console views">
-    <button class="tab active" type="button" data-view="overview" data-i18n="Overview">Overview</button>
-    <button class="tab" type="button" data-view="pages" data-i18n="Pages">Pages</button>
-    <button class="tab" type="button" data-view="query" data-i18n="Query">Query</button>
-    <button class="tab" type="button" data-view="maintenance" data-i18n="Maintenance">Maintenance</button>
-    <button class="tab" type="button" data-view="context-hub" data-i18n="Context inbox">Context inbox</button>
-    <button class="tab" type="button" data-view="health" data-i18n="Runtime">Runtime</button>
-    <button class="tab" type="button" data-view="access" data-i18n="Access">Access</button>
-  </nav>
 
   <main>
     <section id="view-context-hub" class="view"></section>
     <section id="view-overview" class="view active">
-      <div class="view-heading"><div class="view-heading-copy"><h2 data-i18n="Your memory workspace">Your memory workspace</h2><p class="view-description" data-i18n="Capture evidence, refine durable memories, recall them when needed.">Capture evidence, refine durable memories, recall them when needed.</p></div></div>
       <section id="overview-actions" class="overview-actions"></section>
+      <section id="request-activity" class="request-activity" aria-labelledby="request-activity-title">
+        <div class="request-activity-heading">
+          <h2 id="request-activity-title" data-i18n="Recent memory requests">Recent memory requests</h2>
+          <div class="request-activity-controls">
+            <select id="request-activity-period" aria-label="Time" data-i18n-aria-label="Time">
+              <option value="24" data-i18n="Last 24 hours">Last 24 hours</option>
+              <option value="168" selected data-i18n="Last 7 days">Last 7 days</option>
+              <option value="720" data-i18n="Last 30 days">Last 30 days</option>
+            </select>
+            <select id="request-activity-client" aria-label="Client" data-i18n-aria-label="Client"></select>
+            <button id="request-activity-refresh" class="compact-button secondary-button" type="button" data-icon="refresh" aria-label="Refresh requests"><span id="request-activity-refresh-label"></span></button>
+          </div>
+        </div>
+        <p id="request-activity-status" class="request-activity-state muted" role="status"></p>
+        <div id="request-activity-grid" class="request-activity-grid" hidden></div>
+        <div id="request-activity-footnote" class="request-activity-footnote muted" hidden>
+          <span data-i18n="Retained request attempts, including failures and denials.">Retained request attempts, including failures and denials.</span>
+          <span id="request-activity-shared" data-i18n="ChatGPT and Codex share one audit identity." hidden>ChatGPT and Codex share one audit identity.</span>
+          <span id="request-activity-through"></span>
+        </div>
+      </section>
       <details class="overview-workflow-disclosure"><summary data-i18n="Memory workflow">Memory workflow</summary>
       <div class="overview-workflow" aria-label="Memory workflow" data-i18n-aria-label="Memory workflow">
         <button type="button" class="workflow-link" data-open-view="context-hub"><span class="workflow-number">1</span><strong data-i18n="Capture and review">Capture and review</strong><span data-i18n="Inspect new candidates and automatic writes. Unresolved evidence can keep accumulating.">Inspect new candidates and automatic writes. Unresolved evidence can keep accumulating.</span><em data-i18n="Open context inbox">Open context inbox</em></button>
@@ -512,8 +550,8 @@
     </section>
 
     <section id="view-access" class="view">
-      <div class="view-heading">
-        <div><h2 data-i18n="Access">Access</h2><span id="access-status" class="muted" aria-live="polite" data-i18n="Not loaded">Not loaded</span></div>
+      <div class="view-heading access-heading">
+        <h2 data-i18n="Access records">Access records</h2>
         <button id="access-client-settings" type="button" class="secondary-button" data-i18n="Client permissions">Client permissions</button>
       </div>
       <form id="access-filters" class="access-filters" aria-label="Audit filters" data-i18n-aria-label="Audit filters">
@@ -522,6 +560,7 @@
           <option value="24" data-i18n="Last 24 hours">Last 24 hours</option>
           <option value="168" data-i18n="Last 7 days">Last 7 days</option>
           <option value="720" data-i18n="Last 30 days">Last 30 days</option>
+          <option id="access-overview-period" value="overview" data-i18n="Overview period" hidden disabled>Overview period</option>
         </select>
         <select id="access-view" aria-label="Audit view" data-i18n-aria-label="Audit view">
           <option value="requests" data-i18n="API requests">API requests</option>
@@ -529,18 +568,22 @@
           <option value="background" data-i18n="Background operations">Background operations</option>
           <option value="uncorrelated" data-i18n="Uncorrelated operations">Uncorrelated operations</option>
         </select>
+        <select id="access-client" aria-label="Client" data-i18n-aria-label="Client"><option value="" data-i18n="All clients">All clients</option></select>
         <select id="access-operation" aria-label="Operation" data-i18n-aria-label="Operation"><option value="" data-i18n="All operations">All operations</option></select>
         <button id="access-reset" class="compact-button secondary-button" type="button" hidden data-i18n="Clear filters">Clear filters</button>
         <label><input id="access-health" type="checkbox"><span data-i18n="Show health checks">Show health checks</span></label>
       </form>
-      <p class="muted" data-i18n="Counts cover all matching records, not only loaded events.">Counts cover all matching records, not only loaded events.</p>
-      <div id="access-clients" class="access-clients" aria-label="Client access" data-i18n-aria-label="Client access"></div>
-      <div class="section-heading"><h2 id="access-selected" data-i18n="All clients">All clients</h2></div>
-      <div id="access-summary" class="access-operations"></div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th data-i18n="Time">Time</th><th data-i18n="Client">Client</th><th data-i18n="Operation">Operation</th><th data-i18n="Result">Result</th><th data-i18n="Details">Details</th></tr></thead>
-          <tbody id="access-rows"></tbody>
+      <div class="access-context muted">
+        <span id="access-status" role="status" data-i18n="Not loaded">Not loaded</span>
+        <span id="access-window" hidden></span>
+        <span id="access-shared" data-i18n="ChatGPT and Codex share one audit identity." hidden>ChatGPT and Codex share one audit identity.</span>
+        <button id="access-retry" class="compact-button secondary-button" type="button" data-i18n="Retry" hidden>Retry</button>
+      </div>
+      <div id="access-summary" class="access-operations" hidden></div>
+      <div class="table-wrap access-table">
+        <table role="table" aria-labelledby="tab-access">
+          <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col" data-i18n="Time">Time</th><th role="columnheader" scope="col" data-i18n="Client">Client</th><th role="columnheader" scope="col" data-i18n="Operation">Operation</th><th role="columnheader" scope="col" data-i18n="Result">Result</th><th role="columnheader" scope="col"><span class="access-detail-heading" data-i18n="Details">Details</span></th></tr></thead>
+          <tbody id="access-rows" role="rowgroup"></tbody>
         </table>
       </div>
       <div class="list-footer">

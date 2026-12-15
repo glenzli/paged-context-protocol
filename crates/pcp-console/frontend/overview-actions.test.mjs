@@ -103,6 +103,7 @@ class Node {
   replaceChildren(...nodes) { this.children = nodes; }
   setAttribute(name, value) { this.attributes[name] = value; }
   addEventListener(name, callback) { this.handlers[name] = callback; }
+  contains(other) { return this === other || this.children.some(node => node.contains(other)); }
   focus() { this.ownerDocument.activeElement = this; }
 }
 const visibleText = node => node.hidden ? "" : [node.textContent, ...node.children.map(visibleText)].join(" ");
@@ -142,7 +143,7 @@ test("the component uses only required summary endpoints and keeps controls stab
   await view.load();
   assert.deepEqual([...calls].sort(), ["/api/context-hub/inbox", "/api/enrollment", "/api/maintenance", "/api/maintenance/reviews"].sort());
   assert.match(visibleText(card("maintenance")), /5 human decisions/);
-  assert.match(visibleText(card("clients")), /No pending approvals/);
+  assert.equal(card("clients").hidden, true);
   locale("zh");
   assert.match(visibleText(root), /待你处理.*5 项人工处理/);
   assert.equal(child("maintenance", "overview-action-button"), control); assert.equal(document.activeElement, control);
@@ -160,7 +161,8 @@ test("loading and a failed required check do not report zero or all clear; retry
     throw new Error(`Unexpected endpoint ${path}`);
   } });
   const pending = view.load(); await tick();
-  assert.match(visibleText(card("clients")), /Checking/); assert.doesNotMatch(visibleText(card("clients")), /No pending approvals/);
+  assert.equal(root.attributes["aria-busy"], "true");
+  assert.doesNotMatch(visibleText(root), /No pending approvals|No action required/);
   locale("zh"); wait.reject(new Error("offline")); await pending;
   assert.match(visibleText(root), /部分检查尚不可用/);
   assert.match(visibleText(card("clients")), /检查失败/); assert.doesNotMatch(visibleText(card("clients")), /没有待批准/);
@@ -171,6 +173,27 @@ test("loading and a failed required check do not report zero or all clear; retry
   assert.equal(calls.length, previousCalls + 1); assert.equal(calls.at(-1), "/api/enrollment");
   assert.match(visibleText(card("clients")), /1 项待批准申请/);
   assert.match(visibleText(root), /部分检查尚不可用/);
+  view.destroy();
+});
+
+test("an all-clear snapshot uses one strip while a stopped source or pending client stays visible", async () => {
+  let attention = false;
+  const { view, root, card } = fixture({ request: async path => {
+    if (path === "/api/maintenance") return maintenance(attention ? { state: "stale" } : {});
+    if (path === "/api/maintenance/reviews") return { reviews: [] };
+    if (path === "/api/enrollment") return attention ? enrollment([{ expires_at: after }]) : enrollment();
+    return inbox();
+  } });
+  await view.load();
+  assert.match(visibleText(root), /No action required/);
+  assert.equal(card("maintenance").hidden, true);
+  assert.equal(card("clients").hidden, true);
+  assert.equal(card("context").hidden, true);
+  attention = true;
+  await view.load();
+  assert.match(visibleText(card("maintenance")), /1 blocked item/);
+  assert.match(visibleText(card("clients")), /1 pending approval/);
+  assert.equal(card("context").hidden, true);
   view.destroy();
 });
 
@@ -258,6 +281,7 @@ test("leaving and reentering invalidates a read from before an off-page operator
 test("destination buttons own busy and retry feedback without making permission writes", async () => {
   const opening = deferred(), targets = []; let fail = true;
   const { view, child, card } = fixture({ openView: async target => { targets.push(target); if (fail) await opening.promise; }, openClientAccess: async () => { targets.push("clients"); } });
+  await view.load();
   const control = child("maintenance", "overview-action-button"), pending = control.handlers.click();
   assert.equal(control.disabled, true); assert.match(control.textContent, /Opening/);
   opening.reject(new Error("destination offline")); await pending;

@@ -4,6 +4,7 @@ import { kindLabel, technicalDetails, scopeLabel, refreshScopeLabels } from "/co
 import { createConsoleNavigation } from "/console-navigation.js";
 import { createScopeMetadataRefresh } from "/scope-metadata.js";
 import { createAccessView } from "/access-view.js";
+import { createRequestActivity } from "/request-activity.js";
 import { createClientAccessView } from "/client-access-view.js";
 import { createLocalClientSetup } from "/local-client-setup.js";
 import { MaintenanceSettingsSession } from "/maintenance-settings-session.js";
@@ -156,6 +157,27 @@ const ZH_MESSAGES = {
   "30 days": "30 天",
   "90 days": "90 天",
   "Access": "访问",
+  "Access records": "访问记录",
+  "Recent memory requests": "近期记忆请求",
+  "Search and read": "检索与读取",
+  "Durable capture": "长期留存",
+  "Candidate submissions": "提交候选",
+  "Temporary activity": "临时近况",
+  "Retained request attempts, including failures and denials.": "统计已保留的请求，含失败和拒绝。",
+  "ChatGPT and Codex share one audit identity.": "ChatGPT 与 Codex 共用一个审计身份。",
+  "Refresh requests": "刷新请求",
+  "Loading memory requests…": "正在加载记忆请求…",
+  "Could not load memory requests.": "无法加载记忆请求。",
+  "Through {time}": "截至 {time}",
+  "Overview period": "概览时间范围",
+  "Memory requests": "记忆请求",
+  "Service and scope checks": "服务与范围检查",
+  "Other requests": "其他请求",
+  "Service check": "检查",
+  "Retained matches": "保留的匹配记录",
+  "Details for {operation}": "查看「{operation}」详情",
+  "Retry": "重试",
+  "Duration": "耗时",
   "All clients": "全部客户端",
   "Client access": "客户端访问记录",
   "Details": "详情",
@@ -185,7 +207,8 @@ const ZH_MESSAGES = {
   "Session scopes": "会话授权范围",
   "Recorded request scopes": "请求记录的范围",
   "Read projections": "读取的内容字段",
-  "No per-scope storage operations were recorded. These are session permissions, not evidence that every project was read.": "此请求没有逐范围的存储访问记录。这里保留的是会话授权范围，不表示本次读取了每个项目。",
+  "These scopes describe the session's permissions. The request recorded zero per-scope storage operations.": "这里显示的是会话授权范围。本次请求记录的逐范围存储操作为零。",
+  "These scopes are audit attribution. Internal operations show the recorded storage calls.": "此处是审计归属。实际记录的存储调用见底层操作。",
   "Manage client permissions and approved scopes here.": "在这里查看客户端权限和已批准的范围。",
   "Permissions and scopes": "权限与范围",
   "Requested permissions": "请求的权限",
@@ -583,6 +606,8 @@ const ZH_MESSAGES = {
   "Write memory": "写入记忆",
   "Create memory": "新增记忆",
   "Update memory": "更新记忆",
+  "Write summary": "写入摘要",
+  "Link memories": "关联记忆",
   "Capture evidence": "留存线索",
   "Submit candidate": "提交候选",
   "Submit candidates": "提交候选",
@@ -621,6 +646,17 @@ const ZH_MESSAGES = {
   "Verify maintenance proposals in depth": "深入复核维护提案",
   "Characters": "字符",
   "Browse memory index": "浏览记忆索引",
+  "Browse recall index": "浏览召回索引",
+  "Explore memory connections": "查看记忆关联",
+  "Inspect inbox summary": "查看暂存概况",
+  "Inspect activity inbox": "查看近况列表",
+  "Inspect context policies": "查看暂存策略",
+  "Inspect candidate evidence": "查看候选证据",
+  "Inspect synthesis evidence": "查看综合证据",
+  "Count memory characters": "统计记忆字符数",
+  "Inspect current revision": "查看当前修订",
+  "Inspect retention leases": "查看保留租约",
+  "Submit experience": "提交经验候选",
   "Import content": "导入内容",
   "Context inbox operations": "处理暂存与近况",
   "Inspect context inbox": "查看暂存与近况",
@@ -979,6 +1015,8 @@ const ZH_MESSAGES = {
   "This Console does not own the current Runtime": "此 Console 不拥有当前 Runtime",
   "Text": "文本",
   "Theme": "主题",
+  "Switch to dark theme": "切换到深色主题",
+  "Switch to light theme": "切换到浅色主题",
   "Time": "时间",
   "Updated": "更新时间",
   "Unavailable": "不可用",
@@ -1177,6 +1215,7 @@ const ZH_MESSAGES = {
   "Evidence used to assert a Relation": "用于断言关联的证据",
 };
 
+const systemDarkTheme = window.matchMedia("(prefers-color-scheme: dark)");
 let themeSetting = "system";
 let languageSetting = "system";
 let pageLimit = DEFAULT_PAGE_LIMIT;
@@ -1327,25 +1366,44 @@ function applyStaticTranslations() {
   for (const node of document.querySelectorAll("[data-i18n-aria-label]")) node.setAttribute("aria-label", t(node.dataset.i18nAriaLabel));
 }
 
-function applyPreferences() {
+function applyTheme() {
   if (themeSetting === "system") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.dataset.theme = themeSetting;
-  currentLanguage = resolvedLanguage();
-  applyStaticTranslations();
   document.querySelectorAll("[data-theme-setting]").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.themeSetting === themeSetting));
   });
-  document.querySelectorAll("[data-language-setting]").forEach((button) => {
-    button.setAttribute("aria-pressed", String(button.dataset.languageSetting === languageSetting));
+  const dark = themeSetting === "dark" || (themeSetting === "system" && systemDarkTheme.matches);
+  const toggle = byId("theme-toggle");
+  toggle.dataset.nextTheme = dark ? "light" : "dark";
+  toggle.setAttribute("aria-label", t(dark ? "Switch to light theme" : "Switch to dark theme"));
+}
+
+function setTheme(setting) {
+  themeSetting = setting;
+  writePreference(THEME_STORAGE_KEY, setting);
+  applyTheme();
+}
+
+function applyPreferences({ initial = false } = {}) {
+  const language = resolvedLanguage();
+  const languageChanged = currentLanguage !== language;
+  currentLanguage = language;
+  if (initial || languageChanged) applyStaticTranslations();
+  applyTheme();
+  document.querySelectorAll("[data-language-setting], [data-header-language]").forEach((button) => {
+    const { headerLanguage, languageSetting: option } = button.dataset;
+    button.setAttribute("aria-pressed", String(headerLanguage ? headerLanguage === currentLanguage : option === languageSetting));
   });
+  return languageChanged;
 }
 
 function initializeConsolePreferences() {
-  themeSetting = readPreference(THEME_STORAGE_KEY, "system");
+  const savedTheme = readPreference(THEME_STORAGE_KEY, "system");
+  themeSetting = savedTheme === "light" || savedTheme === "dark" ? savedTheme : "system";
   languageSetting = readPreference(LANGUAGE_STORAGE_KEY, "system");
   pageLimit = normalizedPageLimit(readPreference(PAGE_LIMIT_STORAGE_KEY, String(DEFAULT_PAGE_LIMIT)));
   byId("page-limit-setting").value = String(pageLimit);
-  applyPreferences();
+  applyPreferences({ initial: true });
   byId("preferences-open").addEventListener("click", openPreferences);
   byId("preferences-close").addEventListener("click", closePreferences);
   byId("preferences-dialog").addEventListener("cancel", event => { event.preventDefault(); void closePreferences(); });
@@ -1364,28 +1422,23 @@ function initializeConsolePreferences() {
     });
   });
   document.querySelectorAll("[data-theme-setting]").forEach((button) => {
-    button.addEventListener("click", () => {
-      themeSetting = button.dataset.themeSetting;
-      writePreference(THEME_STORAGE_KEY, themeSetting);
-      applyPreferences();
-    });
+    button.addEventListener("click", () => setTheme(button.dataset.themeSetting));
   });
-  document.querySelectorAll("[data-language-setting]").forEach((button) => {
+  const themeToggle = byId("theme-toggle");
+  themeToggle.addEventListener("click", () => setTheme(themeToggle.dataset.nextTheme));
+  systemDarkTheme.addEventListener("change", () => {
+    if (themeSetting === "system") applyTheme();
+  });
+  document.querySelectorAll("[data-language-setting], [data-header-language]").forEach((button) => {
     button.addEventListener("click", () => {
-      const wasLanguage = currentLanguage;
-      languageSetting = button.dataset.languageSetting;
+      languageSetting = button.dataset.headerLanguage || button.dataset.languageSetting;
       writePreference(LANGUAGE_STORAGE_KEY, languageSetting);
-      applyPreferences();
-      if (currentLanguage !== wasLanguage) rerenderForLocale();
+      if (applyPreferences()) rerenderForLocale();
     });
   });
   byId("page-limit-setting").addEventListener("change", (event) => setPageLimit(event.target.value));
   window.addEventListener("languagechange", () => {
-    if (languageSetting === "system") {
-      const wasLanguage = currentLanguage;
-      applyPreferences();
-      if (currentLanguage !== wasLanguage) rerenderForLocale();
-    }
+    if (languageSetting === "system" && applyPreferences()) rerenderForLocale();
   });
 }
 
@@ -1743,6 +1796,14 @@ const overviewActions = createOverviewActions({
   root: byId("overview-actions"), request: api, language: () => currentLanguage,
   openView: view => activateView(view, { focus: true }),
   openClientAccess: () => clientAccessView.open(), formatTime,
+});
+const accessView = createAccessView({ api, byId, element, t, formatTime, formatNumber, showError, scopeName });
+const requestActivity = createRequestActivity({
+  request: api, byId, element, t, formatNumber, formatTime,
+  openRequest: snapshot => {
+    accessView.setOverviewRequest(snapshot);
+    void activateView("access", { reload: true, focus: true }).catch(showError);
+  },
 });
 const retentionView = createRetentionView({
   request: api,
@@ -6336,11 +6397,13 @@ async function runMaintenancePrimaryAction() {
 }
 
 async function activateView(name, { reload = false, history = true, focus = false } = {}) {
+  const previous = state.activeView;
   name = navigation.select(name, { history, focus });
   state.activeView = name;
   overviewActions.setActive(name === "overview");
   scheduleMaintenanceStatusPoll();
   schedulePagesPoll();
+  if (name === "overview" && (reload || previous !== name)) await requestActivity.load();
   if (name === "pages" && (!state.pages.loaded || byId("query").value.trim() === state.pages.appliedQuery)) {
     await loadPages({ refresh: reload || state.pages.loaded, quiet: state.pages.loaded && !reload });
   }
@@ -6361,10 +6424,14 @@ async function openScope(namespace) {
   await activateView("pages", { reload: true });
 }
 
-async function refresh() {
+async function refresh({ initial = false } = {}) {
   const name = state.activeView;
   try {
-    await Promise.all([loadRuntimeControl(), loadOverview(), overviewActions.load({ force: true }), (async () => {
+    await Promise.all([loadRuntimeControl(), loadOverview(), (async () => {
+      if (name === "overview") await Promise.all([
+        requestActivity.load(),
+        initial ? Promise.resolve() : overviewActions.load({ force: true }),
+      ]);
       if (name === "pages") { resetPages(); await loadPages(); }
       if (name === "query") await queryView.load({ reload: true });
       if (name === "maintenance") await loadMaintenance({ reload: true });
@@ -6383,6 +6450,7 @@ function rerenderForLocale() {
   clientAccessView.rerender();
   pageInspector.rerender();
   overviewActions.render();
+  requestActivity.render();
   renderMaintenanceSettingsState();
   if (maintenanceSettingsSession.loaded) updateMaintenanceSettingsSummaries();
   accessView.render();
@@ -6602,10 +6670,9 @@ byId("maintenance-settings-form").addEventListener("input", () => { updateMainte
 byId("maintenance-settings-form").addEventListener("change", () => { updateMaintenanceSettingsSummaries(); maintenanceSettingsSession.touch(); });
 byId("maintenance-settings-retry").addEventListener("click", () => loadMaintenancePreferences());
 byId("maintenance-settings-check").addEventListener("click", () => loadMaintenancePreferences({ reconcile: true }));
-const accessView = createAccessView({ api, byId, element, t, formatTime, formatNumber, showError, scopeName });
 byId("health-window").addEventListener("change", () => healthView.load({ reload: true }).catch(showError));
 setMaintenanceWorkspaceTab(state.maintenance.workspaceTab);
-refresh();
+refresh({ initial: true });
 clientAccessView.load();
 window.setInterval(() => {
   clientAccessView.load();
