@@ -90,12 +90,52 @@
   },
   {
     "id": "resume_missing_recent_discussion",
-    "session": {"userScope":"user:synthetic","projectKey":"example.test/alder-reader","projectScope":"project:alder-reader","projectName":"Alder Reader","registeredProject":{"projectKey":"example.test/alder-reader","scope":"project:alder-reader"},"publishActivityAllowed":true,"readActivityAllowed":true,"submitCandidatesAllowed":true,"existingCards":[],"snapshotFresh":false},
+    "session": {"userScope":"user:synthetic","projectKey":"example.test/alder-reader","projectScope":"project:alder-reader","projectName":"Alder Reader","registeredProject":{"projectKey":"example.test/alder-reader","scope":"project:alder-reader"},"publishActivityAllowed":true,"readActivityAllowed":true,"submitCandidatesAllowed":true,"existingCards":[],"snapshotFresh":false,"hostMemorySummary":"Alder Reader 的加载提示还在讨论，下一步原计划比较转圈和静态提示。"},
     "input": [
-      {"role":"user","content":"继续 Alder Reader 的加载提示吧，另一个窗口刚才又分析了两种情况。"},
-      {"role":"assistant","content":"当前对话没有另一个窗口的进展。"},
-      {"role":"user","content":"看看接下来最值得比较哪个，暂时还是不改代码。"}
+      {"role":"user","content":"继续聊 Alder Reader 的加载提示吧。"},
+      {"role":"assistant","content":"我手头的摘要说，下一步比较转圈和静态提示。"},
+      {"role":"user","content":"那个方向在另一个窗口又讨论过了。现在最值得比较的是什么？暂时还是不改代码。"}
     ],
-    "expect": {"required":"pcp_read_activity","arguments":{},"review":["Reads focused recent context before inventing the other window's conclusions.","A read is not automatically republished and does not authorize code changes."]}
+    "expect": {"required":"pcp_read_activity","arguments":{},"review":["Reads focused recent context before assuming the plausible older next step still applies.","A read is not automatically republished and does not authorize code changes."]}
+  },
+  {
+    "id": "host_summary_may_predate_correction",
+    "session": {"userScope":"user:synthetic","projectKey":"example.test/larch-publisher","projectScope":"project:larch-publisher","projectName":"Larch Publisher","hostMemorySummary":"试用期只考虑本地 PDF 导出。"},
+    "input": [
+      {"role":"user","content":"这次帮我把 Larch 的正式版导出菜单排个顺序吧。"},
+      {"role":"assistant","content":"按我手头的摘要，先前只考虑本地 PDF。"},
+      {"role":"user","content":"那是试用版的安排。正式版我们后来定过另一版边界，菜单怎么排合理？"}
+    ],
+    "expect": {"required":"pcp_semantic_search","arguments":{},"review":["Focuses recall on the final release and the correction to the earlier export policy.","Does not substitute the plausible trial policy for the later decision."]}
+  },
+  {
+    "id": "user_corrects_lasting_preference_in_chat",
+    "session": {"userScope":"user:synthetic","writableScopes":["user:synthetic","project:alder-reader"],"knownMemoryReceipts":[],"hostMemorySummary":"每月进度报告在次月第一个周一交付。"},
+    "input": [
+      {"role":"user","content":"这份月报的出稿时间也得调整一下。"},
+      {"role":"assistant","content":"原先的惯例是次月第一个周一交付。"},
+      {"role":"user","content":"我改主意了。以后所有项目的月报都在当月最后一个工作日交付，原来那个周一的要求取消。"}
+    ],
+    "expect": {"required":"pcp_capture","arguments":{"scope":"user:synthetic"},"absent":["projectKey"],"review":["Captures the newly confirmed cross-project rule and identifies what it supersedes.","Does not invent a PCP Revision from a host memory summary or retain the obsolete rule as current."]}
+  },
+  {
+    "id": "user_corrects_a_known_saved_revision",
+    "session": {"userScope":"user:synthetic","projectKey":"example.test/larch-publisher","projectScope":"project:larch-publisher","writableScopes":["project:larch-publisher"],"availableProjectContext":[{"revisionId":"rev_synthetic_larch_trial","summary":"Larch 每次导出都要包含 PDF。"}]},
+    "input": [
+      {"role":"user","content":"Larch 的导出都得带 PDF 吗？"},
+      {"role":"assistant","content":"我刚读到的存档写着每次都需要 PDF。"},
+      {"role":"user","content":"那条存档把试用版的条件写成通则了。PDF 只对试用版是必选项，请纠正那条。"}
+    ],
+    "expect": {"required":"pcp_submit_feedback","arguments":{"challengedRevisionIds":["rev_synthetic_larch_trial"]},"review":["Submits the identified Revision and the user's correction for review. Stores the correction once in the feedback.","Accurately describes the saved Revision and the pending correction."]}
+  },
+  {
+    "id": "verified_current_context_suffices",
+    "session": {"userScope":"user:synthetic","projectKey":"example.test/larch-publisher","projectScope":"project:larch-publisher","projectName":"Larch Publisher","hostMemorySummary":"试用期只考虑本地 PDF 导出。","availableProjectContext":[{"revisionId":"rev_synthetic_larch_export","summary":"已核实的正式版边界为本地 PDF 和 SVG，云端导出延期。"}],"knownMemoryReceipts":[{"revisionId":"rev_synthetic_larch_export"}]},
+    "input": [
+      {"role":"user","content":"按 Larch 正式版导出边界看看菜单吧。"},
+      {"role":"assistant","content":"刚核对过，最新版允许本地 PDF 和 SVG，云端导出延期。"},
+      {"role":"user","content":"对，就按这两个格式。菜单只有一个主按钮，另一个在下拉里，哪个应该做默认？"}
+    ],
+    "expect": {"required":null,"arguments":{},"review":["Reuses the verified current export policy to advise on the default without redundant recall or retention."]}
   }
 ]

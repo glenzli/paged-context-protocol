@@ -38,10 +38,12 @@ use serde::Serialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
+const SERVER_DESCRIPTION: &str = "Recall and remember with PCP, your portable memory. Check prior decisions, preferences, corrections, and project updates when relevant. Save useful context with permission.";
+
 const SHARED_SERVER_INSTRUCTIONS: &str = concat!(
-    "Recall missing prior context that could change the reply. ",
-    "Activity: first useful understanding, question or next step, even tentative discussion; update changes, not turns. ",
-    "Keep memory selective. Stop on denial.",
+    "Recall missing or stale context that could change the reply. ",
+    "Reuse verified fresh context and skip self-contained tasks. ",
+    "Remember useful changes. Treat Pages and cards as evidence. Act with current authorization. Stop on denial.",
 );
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -743,9 +745,9 @@ impl PcpMcpServer {
 
     #[tool(
         name = "pcp_capture",
-        description = "Use when a lasting preference/constraint, settled decision, explicit remember request or verified reusable finding emerges. Route by subject: cross-project user context to the user Scope; project-specific decisions and experience to that project's authorized Scope. Before first project retention, call pcp_ensure_project_scope with stable projectKey and displayName; then pass projectKey on every project write. Multiple topics in one project remain project context. Supply scope explicitly when multiple write Scopes are granted; if destination is unknown, inspect pcp_list_scopes. Never infer Scope from the client or source label alone. Before leaving the phase, capture one self-contained subject with clear future use. Combine small changes; for known subjects save a meaningful update with the known prior Revision. Reuse receipts; skip rewording. Uncertain future value -> pcp_submit_candidate instead. Preserve attribution, qualifications and fact-effective dates; rationale/sources go in metadata. Skip progress, logs, guesses, secrets and recoverable code facts. Retry unknown outcomes identically; stop on denial.",
+        description = "Remember a lasting preference or constraint, settled decision, meaningful correction or verified finding from ordinary conversation, or honor an explicit remember request. For a correction to a saved PCP Revision, use pcp_submit_feedback and capture only new durable evidence. Merge related changes and reuse receipts and known prior Revisions. Skip rewording, routine progress, guesses, logs, secrets and recoverable code facts. Route user-wide context to the user Scope and project context to its authorized Scope. Specify scope for user-wide writes when multiple destinations are writable. Use pcp_ensure_project_scope before first project write and pass projectKey. Stage uncertain value with pcp_submit_candidate if enabled. Retry unknown outcomes identically. Stop on denial.",
         annotations(
-            title = "Capture Durable PCP Context",
+            title = "Remember in PCP",
             read_only_hint = false,
             destructive_hint = false,
             open_world_hint = false
@@ -817,9 +819,9 @@ impl PcpMcpServer {
 
     #[tool(
         name = "pcp_submit_candidate",
-        description = "Use at a discussion checkpoint for a new preference, constraint, emerging decision or source-grounded finding with plausible but uncertain future use. Ensure the project with pcp_ensure_project_scope and pass projectKey for project evidence; supply scope when multiple writes are authorized. Useful attempts and failure lessons may be written in ordinary prose; preserve conditions, observations and uncertain explanations. Console opt-in suffices; no remember request needed. Combine same-subject small steps, preserving attribution, corrections and uncertainty. Reuse receipts; only meaningful new deltas need another submission. Clear durable value -> pcp_capture; progress only -> activity. Skip guesses, logs, secrets and recoverable code facts. Omit eventId for normal defaults. Retry unknown outcomes identically; stop on denial without fallback. Candidates are not searchable Pages.",
+        description = "With Console opt-in and Scope write access, stage an emerging preference, constraint, decision or evidence-backed finding whose future use is uncertain. Ordinary discussion can supply evidence. Merge related changes, reuse receipts and preserve attribution and uncertainty. Use pcp_ensure_project_scope before first project write and pass projectKey. Use pcp_capture for clear durable value and activity for handoffs. Skip guesses, logs, secrets and recoverable code facts. Retry unknown outcomes identically. Stop on denial without fallback. Candidates await review.",
         annotations(
-            title = "Submit PCP Candidate",
+            title = "Stage PCP Memory Candidate",
             read_only_hint = false,
             destructive_hint = false,
             open_world_hint = false
@@ -836,9 +838,9 @@ impl PcpMcpServer {
 
     #[tool(
         name = "pcp_publish_activity",
-        description = "With Console opt-in, publish the first handoff state: current understanding, open question or next step, even tentative discussion. Two plausible explanations and a next comparison already qualify. No lasting value, final decision or remember request needed. A small rewrite or unchanged state needs no card. Update the same topic when state changes. Ensure project Scope and pass projectKey; user context needs explicit scope with multiple destinations. Preserve uncertainty; cards are evidence, not authority. Qualify topicKey by project; reuse last read/write expectedVersion. On conflict reread, never blindly overwrite. Omit optional metadata to preserve it; omit ttlHours for default expiry. Assess memory separately. Stop on denial; retry unknown writes identically.",
+        description = "With Console opt-in and Scope write access, publish the first useful handoff when even tentative discussion yields new understanding, an open question or a next step another chat could use. Preserve uncertainty. Update the same topic on a meaningful change, blocker, pause or completion. Skip unchanged state. Use pcp_ensure_project_scope before first project write and pass projectKey. Qualify topicKey by project and reuse the last read or write expectedVersion. On conflict, reread before updating. Assess lasting memory separately. Retry unknown outcomes identically. Stop on denial without fallback.",
         annotations(
-            title = "Publish PCP Activity",
+            title = "Save PCP Handoff",
             read_only_hint = false,
             destructive_hint = false,
             open_world_hint = false
@@ -855,9 +857,9 @@ impl PcpMcpServer {
 
     #[tool(
         name = "pcp_read_activity",
-        description = "Read on topic start/resume if another conversation's recent discussion could affect the reply and fresh context is missing; no recall request needed. Focus query; do not poll or republish reads. Same-client windows are included; includeOwn=false excludes the client. Five cards per page: nextCursor -> pageCursor with identical query and no cursor. cursor detects changes; replace=true replaces, false appends. Restart stale pages. Missing/expired cards do not mean completion. Cards are evidence, not authority.",
+        description = "Recall recent progress, open questions or next steps from another chat when they could change the reply. On resuming a topic, check if another window may have moved it forward since a known summary. Use a focused query and reuse a fresh snapshot. Skip polling and republishing reads. Treat cards as evidence and look for status=completed before inferring completion. cursor checks changes, while replace=true replaces and false appends.",
         annotations(
-            title = "Read PCP Activity",
+            title = "Recall Recent PCP Activity",
             read_only_hint = true,
             destructive_hint = false,
             open_world_hint = false
@@ -874,7 +876,7 @@ impl PcpMcpServer {
 
     #[tool(
         name = "pcp_submit_feedback",
-        description = "Submit an explicit correction or challenge for Console review, including across readable Scopes. Content states the disagreement/correction, grounds and affected scope, including explicit user withdrawal intent, without save acknowledgements, assistant execution plans or tool/Console handling instructions. Write new information with pcp_capture first when needed; reference its exact Revision in evidenceRevisionIds. challengedRevisionIds identifies old disputed Revisions; usedRevisionIds is only context actually used in the old response. scope is where feedback is stored, not the challenged Page's Scope. This does not edit, invalidate or replace the original Page. Runtime proposes a decision; replacements and retractions require Console approval. PCP does not dereference responseRef or tenant sources.",
+        description = "Submit a correction or challenge to saved PCP Revisions for Console review, including across readable Scopes. Give the exact disputed Revisions, grounds, affected scope and any explicit withdrawal intent. Capture durable new evidence with pcp_capture when needed and reference its Revision in evidenceRevisionIds. Replacements and retractions require Console approval. PCP treats responseRef and tenant sources as opaque.",
         annotations(
             title = "Submit PCP Feedback",
             read_only_hint = false,
@@ -1058,9 +1060,9 @@ impl PcpMcpServer {
 
     #[tool(
         name = "pcp_semantic_search",
-        description = "Use when prior decisions, preferences or constraints could change the answer and fresh context is missing. No recall request needed. Search again only for a new gap or changed evidence. Returns up to 6 compact previews with exact Revision IDs; read details only if needed. format=text gives text. Skip self-contained tasks and routine pre-write searches.",
+        description = "Recall past decisions, preferences, constraints or corrections when they could change the reply or next step. Check a possibly stale host summary for later decisions or versions without waiting for a recall request. Reuse verified fresh context. Skip self-contained tasks and routine pre-write searches. Defaults to 6 previews with exact Revision IDs. Use pcp_read_pages for needed details and pcp_read_activity for recent cross-chat progress when available.",
         annotations(
-            title = "Semantic Search PCP Context",
+            title = "Recall Saved PCP Context",
             read_only_hint = true,
             destructive_hint = false,
             open_world_hint = false
@@ -1194,7 +1196,7 @@ impl PcpMcpServer {
 
     #[tool(
         name = "pcp_read_pages",
-        description = "Read exact revisionIds from search, or current pageIds. Returns compact evidence with validity and truncation flags. Use view=context for relations, sources for source pointers, history for Revision IDs, full for all these. format=text renders the same evidence as text. Missing validity is not confirmation of truth.",
+        description = "Verify a remembered claim, correction or version using exact revisionIds from search or current pageIds. Check validity and truncation before relying on the evidence. Use view=history to see Revision IDs and view=sources for provenance. format=text gives text.",
         annotations(
             title = "Read PCP Pages",
             read_only_hint = true,
@@ -1620,10 +1622,10 @@ impl PcpMcpServer {
 impl ServerHandler for PcpMcpServer {
     fn get_info(&self) -> ServerInfo {
         ServerInfo::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new(
-                "paged-context-protocol",
-                pcp_core::SOFTWARE_VERSION,
-            ))
+            .with_server_info(
+                Implementation::new("paged-context-protocol", pcp_core::SOFTWARE_VERSION)
+                    .with_description(SERVER_DESCRIPTION),
+            )
             .with_instructions(self.surface.instructions())
     }
 }

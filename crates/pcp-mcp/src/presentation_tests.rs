@@ -192,7 +192,8 @@ async fn activity_wire_preserves_metadata_and_independent_page_tokens() {
         }],
     );
     let backend = Arc::new(EmbeddedPcpClient::new(store, access).with_context_hub(inbox.clone()));
-    let server = PcpMcpServer::new(backend).with_toolset(PcpMcpToolset::Context);
+    let server = PcpMcpServer::with_surface(backend, PcpMcpSurface::ChatGpt)
+        .with_toolset(PcpMcpToolset::Context);
     let (server_io, client_io) = tokio::io::duplex(128 * 1024);
     let task = tokio::spawn(async move {
         server
@@ -204,7 +205,69 @@ async fn activity_wire_preserves_metadata_and_independent_page_tokens() {
             .unwrap();
     });
     let client = ().serve(client_io).await.unwrap();
+    let info = client.peer_info().expect("initialize metadata");
+    let server_info = info.server_info.as_ref().expect("serverInfo");
+    assert_eq!(server_info.name, "paged-context-protocol");
+    assert_eq!(server_info.description.as_deref(), Some(SERVER_DESCRIPTION));
+    let instructions = info.instructions.as_deref().expect("server instructions");
+    for cue in [
+        "Recall",
+        "stale context",
+        "fresh context",
+        "self-contained tasks",
+        "Remember",
+        "as evidence",
+        "current authorization",
+        "Stop on denial",
+    ] {
+        assert!(instructions.contains(cue), "missing {cue} instruction");
+    }
+
     let tools = client.list_all_tools().await.unwrap();
+    for (name, cues, read_only) in [
+        (
+            "pcp_semantic_search",
+            ["stale host summary", "later decisions or versions"],
+            true,
+        ),
+        (
+            "pcp_read_activity",
+            ["another window", "fresh snapshot"],
+            true,
+        ),
+        (
+            "pcp_capture",
+            ["ordinary conversation", "pcp_submit_feedback"],
+            false,
+        ),
+        (
+            "pcp_submit_feedback",
+            ["new evidence", "Console approval"],
+            false,
+        ),
+        (
+            "pcp_submit_candidate",
+            ["Console opt-in", "uncertain"],
+            false,
+        ),
+        (
+            "pcp_publish_activity",
+            ["Console opt-in", "tentative discussion"],
+            false,
+        ),
+    ] {
+        let tool = tools.iter().find(|tool| tool.name == name).expect(name);
+        let description = tool.description.as_deref().expect("tool description");
+        for cue in cues {
+            assert!(description.contains(cue), "{name} is missing {cue}");
+        }
+        assert_eq!(
+            tool.annotations.as_ref().and_then(|a| a.read_only_hint),
+            Some(read_only),
+            "{name} readOnlyHint"
+        );
+    }
+
     let publish = tools
         .iter()
         .find(|tool| tool.name == "pcp_publish_activity")

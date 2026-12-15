@@ -34,10 +34,11 @@ user's memory Store. The script makes no API calls and adds no runtime dependenc
 ## Blind multi-turn continuation probes
 
 `conversation_eval.py` prepares blind multi-turn continuations. The published
-`synthetic_conversations.json` contains ten newly authored fictional conversations, with only
+`synthetic_conversations.json` contains 14 fictional conversations, with only
 synthetic identities and projects. It covers discussion-only first snapshots, changed next steps,
-missing historical context, fresh context, small self-contained tasks, stable user preferences,
-uncertain project decisions, denied publication, project binding, and missing recent discussion.
+missing historical context, a stale host summary, verified fresh context, small self-contained
+tasks, a changed lasting preference, a challenge to a stored Revision, uncertain project decisions,
+denied publication, project binding, and recent cross-chat progress.
 It contains no production transcripts or Store records.
 
 The default `integrations/memory-trigger-eval/conversations.json` remains an ignored **local**
@@ -114,10 +115,10 @@ before/after are separate probes. They can expose conflicting instructions and m
 but cannot measure real host tool discovery, actual writes, long-dialogue recall or spontaneous
 invocation frequency. Record model/provider/settings and raw outputs; compare old/new catalog
 and AGENTS under the same conditions. If both schemas and wording change, the result compares
-the complete catalogs; it does not isolate a causal effect from wording alone. Ten probes are
-a bounded diagnostic set, not a population estimate of real missed opportunities. Validate
-write contracts in an isolated Runtime, and observe ordinary real conversations after refreshing
-host metadata. This suite does not implement host turn counters or lifecycle hooks.
+the complete catalogs; it does not isolate a causal effect from wording alone. Use the probes
+to diagnose individual cases. Validate write contracts in an isolated Runtime, and observe
+ordinary real conversations after refreshing host metadata. See the
+[ordinary-chat check](../chatgpt/README.md#check-a-few-ordinary-chats).
 
 This change publishes preparation/scoring tooling and local contract tests. Real provider/model
 blind runs have not been completed; it does not claim measured improvements in model behavior.

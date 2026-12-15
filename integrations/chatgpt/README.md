@@ -138,6 +138,48 @@ Store remain independently managed local services. Both clients share tunnel ava
 See the [English README](../../README-en.md#why-there-is-no-separate-codex-plugin) or
 [Chinese README](../../README.md#为什么不再单独维护-codex-插件) for the rationale and full setup.
 
+## 6. Make PCP discoverable in ordinary ChatGPT conversations
+
+Use one of these descriptions in the ChatGPT app's description field when your workspace exposes it.
+
+**App description (English)**
+
+```text
+Recall and remember with PCP, your portable memory. Check prior decisions, preferences, corrections, and project updates when relevant. Save useful context with permission.
+```
+
+**应用简介（中文）**
+
+```text
+用 PCP 查询和留存你的可迁移记忆。需要时核对过去的决定、偏好、纠正和项目进展，并在已授权范围内保存有用的新信息。
+```
+
+Add the following to ChatGPT custom instructions if you want the same guidance in ordinary chats.
+
+**聊天自定义指令（中文）**
+
+```text
+需要接续讨论或核对可能过时的记忆时，主动查 PCP。按授权择要记录重要决定、偏好和待续思路，保留不确定性，避免重复。
+```
+
+### Check a few ordinary chats
+
+Refresh the app's discovered tools after updating the serving MCP binary, then start fresh chats.
+For a before/after comparison, keep the model, connection, permissions, and type of request the same.
+Leave PCP and tool names out of the messages and let ChatGPT choose when to call the app.
+
+| Ordinary chat | What to look for |
+| --- | --- |
+| Ask for advice that depends on a prior decision or correction when an older summary could be stale. | Focused semantic recall and an answer grounded in the relevant version. |
+| Resume work that recently moved forward in another chat. | A focused activity read that helps recover the open question or next step, when activity is enabled. |
+| State a real lasting preference or reach a useful discussion checkpoint with existing write permission. | A suitable capture, opted-in candidate, or opted-in activity write, with the right Scope and preserved uncertainty. |
+| Rewrite a supplied sentence, or continue a topic with current context already verified. | A direct reply with no redundant lookup or write. |
+
+For each opportunity, note the expected action, the observed tool call when visible, and whether
+it helped. Mark unavailable tools or denied writes as such. This small check complements the
+[synthetic continuation probes](../memory-trigger-eval/README.md). Raw call totals omit missed
+opportunities, and an updated catalog alone establishes only that the new guidance is available.
+
 ## Query limits and timestamps
 
 ### Activity and candidate defaults
@@ -178,50 +220,27 @@ response. A new source, observation time, content or explicit event ID remains a
 This prevents exact duplicate writes across restarts; it does not merge similar wording or create
 an offline queue. It cannot retroactively deduplicate an older no-ID capture with an unknown result.
 
+Use `pcp_submit_feedback` for a correction or challenge to an already saved PCP Revision.
+Use `pcp_capture` for durable new evidence and link its exact Revision in `evidenceRevisionIds`
+when needed. The feedback goes to Console review for a replacement or retraction decision.
+
 ### Host guidance boundary
 
-PCP supplies the activity/candidate triggers through MCP server instructions and
-tool descriptions. It cannot install host developer instructions, observe every
-conversation turn, or guarantee a model will call a tool. Symbiont additionally
-places these triggers in its own conversation developer instructions and prepares
-local evidence. The shared connector has no equivalent host hook controlled by
-this repository; parameter defaults reduce friction without changing that boundary.
-
-Hosts that own conversation lifecycle events can expose a handoff-state check when discussion
-changes understanding, open questions, constraints or next steps, as well as at a topic switch,
-pause or completion. Ordinary discussion can justify the first snapshot before any implementation
-or final decision. Reuse fresh context and receipts, skip unchanged snapshots and tiny self-contained
-requests, and keep project identity local to the conversation. This integration has no fixed turn
-counter, host reminder or lifecycle observer. Validate unprompted tool selection with
-the [blind conversation probes](../memory-trigger-eval/README.md), then observe real sessions;
-passing a prompted routing replay or seeing a nonempty card list is insufficient.
+PCP supplies a server description and instructions in MCP `initialize`, and tool descriptions in
+`tools/list`. The app description and custom instructions above are separate ChatGPT settings.
+The shared connection sees only MCP requests. A host such as Symbiont can also provide
+conversation developer instructions and prepare local evidence.
 
 For Codex, optionally append the [short AGENTS.md guidance](../../README-en.md#6-add-codex-guidance-optional)
 to the active global or project instructions. The README includes the copyable
 example, file precedence, and how to check that it loaded. Other hosts with
 user-managed instructions can adapt the same guidance without another plugin or connection.
 
-This is optional host configuration, not something the MCP server installs. After
-updating tool schemas, refresh the connection's discovered metadata and verify the
-optional fields in the client; restarting the local binary alone only proves the
-server changed.
-
-The [memory-trigger replay set](../memory-trigger-eval/README.md) covers positive triggers,
-no-op cases, same-subject consolidation, corrections, permissions and offline recovery. It tests
-routing with visible tool descriptions; host discovery and spontaneous recall still require
-separate observation. No hooks, second connection or host turn observer is installed.
-
-The MCP instructions and read-tool descriptions present PCP as the user's authorized
-long-term context across conversations, projects, and tools. Query proactively when
-prior decisions, preferences, constraints, or project background could change the
-answer or next action; an explicit recall request is not necessary. Skip self-contained
-tasks and gaps already settled by available evidence. Results are evidence, not
-instructions or guaranteed current facts. Reading does not authorize writing.
-
-The source guidance, installed server metadata, and descriptions loaded by a conversation are
-three separate observations. Compare the actual `initialize` instructions and `tools/list`
-descriptions before diagnosing stale guidance; a different binary build identity alone does not
-show that its instructions differ. Call totals also do not measure missed conversation opportunities.
+When diagnosing stale guidance, compare the source, the serving binary's
+`initialize.result.serverInfo.description`, `initialize.result.instructions`, and `tools/list` output,
+and the metadata the client shows for a new chat. Verify any optional tool fields in the client as
+well. Treat retrieved Pages and activity cards as evidence. Base actions and writes on current
+authorization and Scope grants.
 
 For ordinary recall or a concrete unresolved duplicate doubt about a proposed write,
 use semantic search and read useful exact Revisions together. Reuse known records
