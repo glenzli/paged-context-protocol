@@ -2,6 +2,12 @@
 
 **中文** | [English](README-en.md)
 
+> **退役通知。** PCP 已结束开发。日常共享记忆由 [Memory（记忆）](https://github.com/glenzli/memory) 接续。
+>
+> PCP 最初尝试用协议组织 LLM 的上下文。经过实际使用，路由、Intent、分级展开、分类与维护流程带来的操作和维护成本逐渐超过日常需求，额外召回和 token 收益也难以确认。现在模型可以根据问题查找、展开并组合材料。Memory 保留用户持有的集中记忆、可读取的页面版本和可追溯的摘要来源。
+>
+> 下文保留为项目历史。原 [协议](PROTOCOL.md)、[设计记录](design/) 和 [Console 源码](crates/pcp-console/) 仍可查阅。
+
 ![Paged-Context-Protocol banner](assets/banner.png)
 
 > **协议草案与开发预览。** v0.8 的协议、接口和 Store 格式仍可能调整。v0.8 不兼容 v0.7 Store；迁移需要新建 Store，并从租户保留的原始内容重新导入。

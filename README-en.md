@@ -2,6 +2,12 @@
 
 [中文](README.md) | **English**
 
+> **Retired.** Development of PCP has ended. [Memory](https://github.com/glenzli/memory) carries forward the shared memory use case.
+>
+> PCP started as a protocol for organizing context for language models. In practice, routing, intent matching, controlled expansion, classifications, and maintenance workflows imposed upkeep that exceeded everyday needs. The gains in everyday recall and token use were inconclusive. Current models can select, expand, and combine evidence for themselves. Memory keeps a user-owned library, readable page versions, and summaries that cite their sources.
+>
+> The original [protocol](PROTOCOL-en.md), [design notes](design/), and [Console source](crates/pcp-console/) remain available in this repository.
+
 ![Paged-Context-Protocol banner](assets/banner.png)
 
 > **Protocol draft and development preview.** The v0.8 protocol, APIs, and Store format may still change. v0.8 is not compatible with v0.7 Stores; migration requires a new Store populated from tenant-held source material.
